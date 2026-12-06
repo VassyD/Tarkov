@@ -42,7 +42,7 @@ async function initSync(){
   sb=supabase.createClient(cfg.supabaseUrl,cfg.supabaseKey);
   const {data:{session}}=await sb.auth.getSession();
   if(session&&await pull())location.reload();
-  return session;
+  return session||false;
 }
 function acct(session){
   const el=$('#acct');
