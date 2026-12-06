@@ -2,20 +2,20 @@
 <title>RaidLog: Tarkov progress tracker</title>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css"></head><body>
-<main>
-<h1>Know your next task before you load into the raid.</h1>
-<p class="lead">A free, ad-free progress tracker for Escape from Tarkov. Check off quests and hideout upgrades, and compare ammo. Progress is saved in your browser.</p>
-<div class="grid">
-<a class="card" href="quests.html"><h3>Quests</h3><div class="m">Filter by trader, level or Kappa.</div><div id="q" style="margin-top:.6rem"></div></a>
-<a class="card" href="hideout.html"><h3>Hideout</h3><div class="m">Upgrades and the items they still need.</div><div id="h" style="margin-top:.6rem"></div></a>
-<a class="card" href="ammo.html"><h3>Ammo</h3><div class="m">Damage and penetration by caliber.</div></a>
-</div>
-<p class="m" style="margin-top:2.5rem">Fan-made and not affiliated with Battlestate Games. Data from the community API at tarkov.dev.</p>
-</main>
+<main><h1>Plan your next raid before you load in.</h1>
+<p class="lead">Set your level and faction in the sidebar. RaidLog shows which quests you can start now and how far you are from Kappa. Progress is saved in this browser.</p>
+<div id="out"><p class="m">Loading…</p></div>
+<p class="m" style="margin-top:2.5rem">Fan-made and not affiliated with Battlestate Games. Data from tarkov.dev.</p></main>
 <script src="app.js"></script>
 <script>
 nav('index');
-const dq=load('done',[]).length,dh=load('hideout',[]).length;
-$('#q').textContent=dq?dq+' quests completed':'Not started';
-$('#h').textContent=dh?dh+' upgrades built':'Not started';
+Promise.all([gql('','tasks'),gql('','hideout')]).then(([a,b])=>{
+  const T=normTasks(a.tasks).filter(mine),done=new Set(load('done',[]));
+  const av=T.filter(t=>avail(t,done)).sort((x,y)=>x.minPlayerLevel-y.minPlayerLevel||x.name.localeCompare(y.name));
+  const kq=T.filter(t=>t.kappaRequired),kd=kq.filter(t=>done.has(t.id)).length;
+  const hl=b.hideoutStations.reduce((n,s)=>n+s.levels.length,0),hb=load('hideout',[]).length;
+  const c=(href,n,l)=>`<a class="card" href="${href}"><b>${n}</b>${l}</a>`;
+  $('#out').innerHTML=`<div class="grid">${c('quests.html',av.length,'quests you can start now')}${c('quests.html',T.filter(t=>done.has(t.id)).length+' / '+T.length,'quests completed')}${c('kappa.html',kd+' / '+kq.length,'Kappa quests done')}${c('hideout.html',hb+' / '+hl,'hideout levels built')}</div>
+  <h2>Next up</h2>${av.slice(0,8).map(t=>`<div class="row"><div><div class="t">${esc(t.name)}${t.kappaRequired?'<span class="tag">Kappa</span>':''}</div><div class="m">${esc(t.trader.name)} · level ${t.minPlayerLevel}</div></div></div>`).join('')||'<p class="m">Nothing available. Raise your level in the sidebar, or finish the prerequisites on the Quests page.</p>'}`;
+}).catch(fail);
 </script></body></html>

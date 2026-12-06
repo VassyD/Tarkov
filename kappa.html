@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kappa | RaidLog</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css"></head><body>
+<main><h1>Kappa</h1>
+<p class="lead">Finish every Kappa-required quest, then hand in the Collector items.</p>
+<div id="out"><p class="m">Loading…</p></div></main>
+<script src="app.js"></script>
+<script>
+nav('kappa');
+const done=new Set(load('done',[])),got=new Set(load('kappaItems',[]));
+gql('','tasks').then(d=>{
+  const A=normTasks(d.tasks),T=A.filter(mine).filter(t=>t.kappaRequired).sort((a,b)=>a.minPlayerLevel-b.minPlayerLevel);
+  const col=A.find(t=>t.name==='Collector'),items=col?col.objectives.filter(o=>o.item):[];
+  function draw(){
+    $('#out').innerHTML=`<h2>Collector items</h2><div id="pi"></div>${items.length?items.map(o=>`<label class="row${got.has(o.item.id)?' done':''}"><input type="checkbox" data-i="${o.item.id}" ${got.has(o.item.id)?'checked':''}><div><div class="t">${esc(o.item.name)}</div><div class="m">${o.count>1?'×'+o.count:''}${o.foundInRaid?' found in raid':''}</div></div></label>`).join(''):'<p class="m">Collector items are not in the saved data yet. Re-run the "Update Tarkov data" action.</p>'}<h2>Kappa quests</h2><div id="pq"></div>${T.map(t=>`<label class="row${done.has(t.id)?' done':''}"><input type="checkbox" data-q="${t.id}" ${done.has(t.id)?'checked':''}><div><div class="t">${esc(t.name)}${avail(t,done)?'<span class="tag go">Available</span>':''}</div><div class="m">${esc(t.trader.name)} · level ${t.minPlayerLevel}</div></div></label>`).join('')}`;
+    bar($('#pi'),items.filter(o=>got.has(o.item.id)).length,items.length);
+    bar($('#pq'),T.filter(t=>done.has(t.id)).length,T.length);
+  }
+  $('#out').addEventListener('change',e=>{const i=e.target.dataset.i,q=e.target.dataset.q;
+    if(i){e.target.checked?got.add(i):got.delete(i);save('kappaItems',[...got])}
+    if(q){e.target.checked?done.add(q):done.delete(q);save('done',[...done])}
+    draw()});
+  draw();
+}).catch(fail);
+</script></body></html>
