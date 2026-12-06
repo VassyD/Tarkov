@@ -23,7 +23,7 @@ let dTotal=0,dHit=0;
 const tasks=raw.map(t=>({
   id:t.id,name:td[t.name]??t.name,minPlayerLevel:t.minPlayerLevel??1,kappaRequired:!!t.kappaRequired,factionName:t.factionName||'Any',
   trader:{name:trName[t.trader]??String(t.trader)},map:null,
-  taskRequirements:(t.taskRequirements||[]).map(r=>({task:{id:rid(r)}})).filter(r=>typeof r.task.id==='string'),
+  taskRequirements:(t.taskRequirements||[]).filter(r=>!r.status||r.status.includes('complete')).map(r=>({task:{id:rid(r)}})).filter(r=>typeof r.task.id==='string'),
   objectives:(t.objectives||[]).map(o=>{
     const txt=td[o.description]??td[o.description+' description']??td[o.id];dTotal++;if(txt)dHit++;
     const out={description:txt||o.type||''};
@@ -33,12 +33,18 @@ const tasks=raw.map(t=>({
   })
 }));
 
+// Only a few tasks carry the kappaRequired flag in this data, so also mark every task on Collector's prerequisite chain.
+const byId=Object.fromEntries(tasks.map(t=>[t.id,t]));
+const colTask=tasks.find(t=>t.name==='Collector');
+if(colTask){const seen=new Set(),st=[colTask.id];while(st.length){const id=st.pop();if(seen.has(id)||!byId[id])continue;seen.add(id);byId[id].taskRequirements.forEach(r=>st.push(r.task.id))}
+  tasks.forEach(t=>{if(seen.has(t.id))t.kappaRequired=true})}
+
 const hd=H.data.hideoutStations??H.data.stations??H.data;
 const stations=Object.values(hd).filter(s=>s&&Array.isArray(s.levels)).map(s=>({id:s.id,name:Hen.data[s.name]??s.name,
   levels:s.levels.map(l=>({level:l.level,itemRequirements:(l.itemRequirements||[]).map(r=>({count:r.count,item:{name:iname(r.item?.id??r.item)}}))}))}));
 
 const items=Object.values(I.data.items??I.data);
-const ammoRaw=items.filter(i=>(i.types||[]).includes('ammo'));
+const ammoRaw=items.filter(i=>(i.types||[]).includes('ammo')&&!i.types.includes('grenade'));
 const ammo=ammoRaw.map(i=>{const p=i.properties||i;return{item:{name:Ien.data[i.name]??i.name},caliber:String(p.caliber??''),damage:p.damage??'',penetrationPower:p.penetrationPower??'',armorDamage:p.armorDamage??'',initialSpeed:p.initialSpeed??''}});
 
 mkdirSync('data',{recursive:true});
@@ -53,6 +59,9 @@ console.log('requirement sample:',JSON.stringify(raw.find(t=>t.taskRequirements?
 console.log('factions:',[...new Set(tasks.map(t=>t.factionName))].join(','),'| traders:',[...new Set(tasks.map(t=>t.trader.name))].join(','));
 const col=tasks.find(t=>t.name==='Collector');
 console.log('Collector item objectives:',col?col.objectives.filter(o=>o.item).length:'task not found');
+if(col)console.log('Collector items:',col.objectives.filter(o=>o.item).map(o=>o.item.name+(o.count>1?' x'+o.count:'')).join(' | '));
 console.log('hideout stations',stations.length,'| ammo',ammo.length);
-console.log('ammo sample:',JSON.stringify(ammoRaw[0]).slice(0,1200));
+const bullet=ammoRaw[0];
+console.log('ammo item keys:',Object.keys(bullet).join(','));
+console.log('ammo item detail:',JSON.stringify(Object.fromEntries(Object.entries(bullet).filter(([k,v])=>!/Link|rice|Offer|^(width|height|weight|updated|discardLimit|categories|handbookCategories|containsItems|types)$/.test(k)))).slice(0,1500));
 console.log('objective sample:',JSON.stringify(raw.find(t=>t.objectives?.length)?.objectives[0],(k,v)=>k==='zones'?undefined:v).slice(0,500));
