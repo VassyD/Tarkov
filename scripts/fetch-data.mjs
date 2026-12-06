@@ -64,7 +64,7 @@ if(colTask){const seen=new Set(),st=[colTask.id];while(st.length){const id=st.po
 
 const hd=H.data.hideoutStations??H.data.stations??H.data;
 const stations=Object.values(hd).filter(s=>s&&Array.isArray(s.levels)).map(s=>({id:s.id,name:Hen.data[s.name]??s.name,
-  levels:s.levels.map(l=>({level:l.level,itemRequirements:(l.itemRequirements||[]).map(r=>({count:r.count,item:{name:iname(r.item?.id??r.item)}}))}))}));
+  levels:s.levels.map(l=>({level:l.level,itemRequirements:(l.itemRequirements||[]).map(r=>({count:r.count,item:{id:r.item?.id??r.item,name:iname(r.item?.id??r.item)}}))}))}));
 
 const items=Object.values(I.data.items??I.data);
 const ammoRaw=items.filter(i=>(i.types||[]).includes('ammo')&&!i.types.includes('grenade'));
