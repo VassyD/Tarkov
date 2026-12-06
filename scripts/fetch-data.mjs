@@ -28,6 +28,7 @@ const tasks=raw.map(t=>({
   id:t.id,name:td[t.name]??t.name,minPlayerLevel:t.minPlayerLevel??1,kappaRequired:!!t.kappaRequired,factionName:t.factionName||'Any',
   trader:{name:trName[t.trader]??String(t.trader)},
   map:(()=>{const ids=[typeof t.map==='object'?t.map?.id:t.map,...(t.objectives||[]).flatMap(o=>o.maps||[])];const n=[...new Set(ids.map(i=>mapName[i]).filter(Boolean))];return n.length?{name:n.join(', ')}:null})(),
+  traderLevels:(t.traderRequirements||[]).filter(r=>r.requirementType==='level'&&trName[r.trader]).map(r=>({trader:trName[r.trader],level:r.value})),
   taskRequirements:(t.taskRequirements||[]).filter(r=>!r.status||r.status.includes('complete')).map(r=>({task:{id:rid(r)}})).filter(r=>typeof r.task.id==='string'),
   objectives:(t.objectives||[]).map(o=>{
     const txt=td[o.description]??td[o.description+' description']??td[o.id];dTotal++;if(txt)dHit++;
