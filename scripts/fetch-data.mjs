@@ -28,6 +28,7 @@ const tasks=raw.map(t=>({
   id:t.id,name:td[t.name]??t.name,minPlayerLevel:t.minPlayerLevel??1,kappaRequired:!!t.kappaRequired,factionName:t.factionName||'Any',
   trader:{name:trName[t.trader]??String(t.trader)},
   map:(()=>{const ids=[typeof t.map==='object'?t.map?.id:t.map,...(t.objectives||[]).flatMap(o=>o.maps||[])];const n=[...new Set(ids.map(i=>mapName[i]).filter(Boolean))];return n.length?{name:n.join(', ')}:null})(),
+  experience:t.experience||0,wikiLink:t.wikiLink||'',image:t.taskImageLink||'',
   traderLevels:(t.traderRequirements||[]).filter(r=>r.requirementType==='level'&&trName[r.trader]).map(r=>({trader:trName[r.trader],level:r.value})),
   taskRequirements:(t.taskRequirements||[]).filter(r=>!r.status||r.status.includes('complete')).map(r=>({task:{id:rid(r)}})).filter(r=>typeof r.task.id==='string'),
   objectives:(t.objectives||[]).map(o=>{
@@ -65,6 +66,7 @@ writeFileSync('data/ammo.json',JSON.stringify({ammo}));
 
 // Diagnostics for checking the conversion in the Action log.
 console.log('tasks',tasks.length,'| kappaRequired',tasks.filter(t=>t.kappaRequired).length,'| objective text resolved',dHit,'of',dTotal);
+console.log('finishRewards sample:',JSON.stringify(raw.find(t=>t.finishRewards&&Object.keys(t.finishRewards).length)?.finishRewards).slice(0,600));
 const bl=raw.find(t=>(td[t.name]||'')==='A Big Loss');
 console.log('A Big Loss:',bl?JSON.stringify({minPlayerLevel:bl.minPlayerLevel,traderRequirements:bl.traderRequirements,taskRequirements:bl.taskRequirements}):'not found');
 console.log('tasks with traderRequirements:',raw.filter(t=>(t.traderRequirements||[]).length).length,'| sample:',JSON.stringify(raw.find(t=>(t.traderRequirements||[]).length)?.traderRequirements));
