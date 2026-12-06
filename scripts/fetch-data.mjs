@@ -1,22 +1,58 @@
-// Discovery step: shows the shape of json.tarkov.dev data in the Action log so the real converter can be written from evidence.
+// Builds data/tasks.json, hideout.json and ammo.json from json.tarkov.dev (the GraphQL API at api.tarkov.dev has been down since July).
 import {writeFileSync,mkdirSync} from 'node:fs';
-const BASE='https://json.tarkov.dev/';
-mkdirSync('data/raw',{recursive:true});
-const peek=v=>{
-  if(Array.isArray(v))return `array(${v.length}) first=${JSON.stringify(v[0]).slice(0,900)}`;
-  if(v&&typeof v==='object'){const k=Object.keys(v);return `object(${k.length} keys) keys=${k.slice(0,15).join(',')} first=${JSON.stringify(v[k[0]]).slice(0,900)}`}
-  return String(v).slice(0,300);
-};
-const SAVE=new Set(['regular/tasks','regular/tasks_en','regular/hideout','regular/hideout_en']);
-const PATHS=['endpoints',...SAVE,'regular/items','regular/items_en'];
-for(const p of PATHS){
-  try{
-    const r=await fetch(BASE+p);
-    const t=await r.text();
-    console.log('==',p,'HTTP',r.status,t.length,'bytes');
-    if(!r.ok){console.log(t.slice(0,300));continue}
-    let v;try{v=JSON.parse(t)}catch{console.log('not JSON:',t.slice(0,1500));continue}
-    console.log(peek(v));
-    if(SAVE.has(p))writeFileSync('data/raw/'+p.split('/').pop()+'.json',t);
-  }catch(e){console.log('==',p,'failed:',e.message)}
+const BASE='https://json.tarkov.dev/regular/';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function get(p,must=true){
+  for(let i=1;i<=3;i++){
+    try{const r=await fetch(BASE+p);if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}
+    catch(e){console.log(p,'attempt',i,'failed:',e.message);if(i<3)await sleep(20000)}
+  }
+  if(must){console.error('giving up on',p);process.exit(1)}
+  return null;
 }
+const T=await get('tasks'),Ten=await get('tasks_en'),H=await get('hideout'),Hen=await get('hideout_en'),I=await get('items'),Ien=await get('items_en');
+const TR=await get('traders',false),TRen=await get('traders_en',false);
+const iname=id=>Ien.data[id+' Name']||String(id);
+// Fallback trader names, used only if the traders files can't be read.
+const trName={'54cb50c76803fa8b248b4571':'Prapor','54cb57776803fa99248b456e':'Therapist','58330581ace78e27b8b10cee':'Skier','5935c25fb3acc3127c3d8cd9':'Peacekeeper','5a7c2eca46aef81a7ca2145d':'Mechanic','5ac3b934156ae10c4430e83c':'Ragman','5c0647fdd443bc2504c2d371':'Jaeger','579dc571d53a0658a154fbec':'Fence'};
+if(TR&&TRen){const d=TR.data?.traders??TR.data??{};for(const v of Object.values(d)){const n=TRen.data?.[v?.name];if(n&&v?.id)trName[v.id]=n}}
+
+const raw=Object.values(T.data.tasks??T.data),td=Ten.data;
+const rid=r=>r?.task?.id??r?.task??r?.taskId??r?.id;
+let dTotal=0,dHit=0;
+const tasks=raw.map(t=>({
+  id:t.id,name:td[t.name]??t.name,minPlayerLevel:t.minPlayerLevel??1,kappaRequired:!!t.kappaRequired,factionName:t.factionName||'Any',
+  trader:{name:trName[t.trader]??String(t.trader)},map:null,
+  taskRequirements:(t.taskRequirements||[]).map(r=>({task:{id:rid(r)}})).filter(r=>typeof r.task.id==='string'),
+  objectives:(t.objectives||[]).map(o=>{
+    const txt=td[o.description]??td[o.description+' description']??td[o.id];dTotal++;if(txt)dHit++;
+    const out={description:txt||o.type||''};
+    const f=Array.isArray(o.items)?o.items[0]:o.item,iid=typeof f==='object'?f?.id:f;
+    if(typeof iid==='string'){out.item={id:iid,name:iname(iid)};out.count=o.count||1;out.foundInRaid=!!o.foundInRaid}
+    return out;
+  })
+}));
+
+const hd=H.data.hideoutStations??H.data.stations??H.data;
+const stations=Object.values(hd).filter(s=>s&&Array.isArray(s.levels)).map(s=>({id:s.id,name:Hen.data[s.name]??s.name,
+  levels:s.levels.map(l=>({level:l.level,itemRequirements:(l.itemRequirements||[]).map(r=>({count:r.count,item:{name:iname(r.item?.id??r.item)}}))}))}));
+
+const items=Object.values(I.data.items??I.data);
+const ammoRaw=items.filter(i=>(i.types||[]).includes('ammo'));
+const ammo=ammoRaw.map(i=>{const p=i.properties||i;return{item:{name:Ien.data[i.name]??i.name},caliber:String(p.caliber??''),damage:p.damage??'',penetrationPower:p.penetrationPower??'',armorDamage:p.armorDamage??'',initialSpeed:p.initialSpeed??''}});
+
+mkdirSync('data',{recursive:true});
+writeFileSync('data/tasks.json',JSON.stringify({tasks}));
+writeFileSync('data/hideout.json',JSON.stringify({hideoutStations:stations}));
+writeFileSync('data/ammo.json',JSON.stringify({ammo}));
+
+// Diagnostics for checking the conversion in the Action log.
+console.log('tasks',tasks.length,'| kappaRequired',tasks.filter(t=>t.kappaRequired).length,'| objective text resolved',dHit,'of',dTotal);
+console.log('task keys:',Object.keys(raw[0]).join(','));
+console.log('requirement sample:',JSON.stringify(raw.find(t=>t.taskRequirements?.length)?.taskRequirements?.[0]));
+console.log('factions:',[...new Set(tasks.map(t=>t.factionName))].join(','),'| traders:',[...new Set(tasks.map(t=>t.trader.name))].join(','));
+const col=tasks.find(t=>t.name==='Collector');
+console.log('Collector item objectives:',col?col.objectives.filter(o=>o.item).length:'task not found');
+console.log('hideout stations',stations.length,'| ammo',ammo.length);
+console.log('ammo sample:',JSON.stringify(ammoRaw[0]).slice(0,1200));
+console.log('objective sample:',JSON.stringify(raw.find(t=>t.objectives?.length)?.objectives[0],(k,v)=>k==='zones'?undefined:v).slice(0,500));
