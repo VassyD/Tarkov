@@ -64,6 +64,9 @@ writeFileSync('data/ammo.json',JSON.stringify({ammo}));
 
 // Diagnostics for checking the conversion in the Action log.
 console.log('tasks',tasks.length,'| kappaRequired',tasks.filter(t=>t.kappaRequired).length,'| objective text resolved',dHit,'of',dTotal);
+const bl=raw.find(t=>(td[t.name]||'')==='A Big Loss');
+console.log('A Big Loss:',bl?JSON.stringify({minPlayerLevel:bl.minPlayerLevel,traderRequirements:bl.traderRequirements,taskRequirements:bl.taskRequirements}):'not found');
+console.log('tasks with traderRequirements:',raw.filter(t=>(t.traderRequirements||[]).length).length,'| sample:',JSON.stringify(raw.find(t=>(t.traderRequirements||[]).length)?.traderRequirements));
 console.log('task keys:',Object.keys(raw[0]).join(','));
 console.log('requirement sample:',JSON.stringify(raw.find(t=>t.taskRequirements?.length)?.taskRequirements?.[0]));
 console.log('factions:',[...new Set(tasks.map(t=>t.factionName))].join(','),'| traders:',[...new Set(tasks.map(t=>t.trader.name))].join(','));
@@ -76,6 +79,3 @@ const bullet=ammoRaw[0];
 console.log('ammo item keys:',Object.keys(bullet).join(','));
 console.log('ammo item detail:',JSON.stringify(Object.fromEntries(Object.entries(bullet).filter(([k,v])=>!/Link|rice|Offer|^(width|height|weight|updated|discardLimit|categories|handbookCategories|containsItems|types)$/.test(k)))).slice(0,1500));
 console.log('objective sample:',JSON.stringify(raw.find(t=>t.objectives?.length)?.objectives[0],(k,v)=>k==='zones'?undefined:v).slice(0,500));
-const bl=raw.find(t=>(td[t.name]||'')==='A Big Loss');
-console.log('A Big Loss:',bl?JSON.stringify({minPlayerLevel:bl.minPlayerLevel,traderRequirements:bl.traderRequirements,taskRequirements:bl.taskRequirements}):'not found');
-console.log('tasks with traderRequirements:',raw.filter(t=>(t.traderRequirements||[]).length).length,'| sample:',JSON.stringify(raw.find(t=>(t.traderRequirements||[]).length)?.traderRequirements));
