@@ -1,0 +1,72 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maps | RaidLog</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+#view{position:relative;height:70vh;min-height:320px;overflow:hidden;background:#0c0f11;border:1px solid var(--line);border-radius:4px;cursor:grab;touch-action:none}
+#view.drag{cursor:grabbing}
+#view img{position:absolute;left:0;top:0;transform-origin:0 0;user-select:none;-webkit-user-drag:none;max-width:none}
+.zoom{position:absolute;right:.6rem;top:.6rem;display:grid;gap:.3rem}
+.zoom button{width:2.2rem;height:2.2rem;cursor:pointer}
+#state{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);pointer-events:none;text-align:center;padding:1rem}
+</style></head><body>
+<main><h1>Maps</h1>
+<div class="tools"><select id="map" aria-label="Map"></select><a id="open" class="m" target="_blank" rel="noopener">Open full image</a></div>
+<div id="view"><img id="img" alt="" draggable="false"><div class="zoom"><button id="zi" aria-label="Zoom in">+</button><button id="zo" aria-label="Zoom out">−</button><button id="zr" aria-label="Reset view">⟲</button></div><div id="state">Loading map…</div></div>
+<p class="m" id="credit"></p>
+<h2>Quests on this map</h2><div id="out"><p class="m">Loading quests…</p></div></main>
+<script src="app.js"></script>
+<script>
+nav('maps');
+const MAPS=[
+ ['Customs','https://maps.reemr.se/Customs/re3mrCustoms2.png'],
+ ['Shoreline','https://reemr.se/maps/Shoreline/re3mrShoreline2.png'],
+ ['Woods','https://www.reemr.se/maps/Woods/WoodsRe3mrPNG.png'],
+ ['Interchange','https://maps.reemr.se/Interchange/re3mrInterchange.png'],
+ ['Reserve','https://reemr.se/maps/Reserve/Re3mrReserveLossless.png'],
+ ['Lighthouse','https://reemr.se/maps/Lighthouse/re3mrLighthouseVERT.png'],
+ ['Streets of Tarkov','https://reemr.se/maps/Streets/re3mrStreetsofTarkov.png'],
+ ['Labyrinth','https://www.re3mr.com/maps/Labyrinth/re3mrLabyrinthPNG.png'],
+ ['Factory','https://www.re3mr.com/maps/Factory/FactorybyRe3mr.png'],
+ ['Ground Zero','https://www.re3mr.com/maps/Groundzero/GroundZero.png'],
+ ['Terminal','https://reemr.se/maps/Terminal/WikiTerminalMap.jpg'],
+ ['Icebreaker','https://reemr.se/maps/Icebreaker/re3mrIcebreaker.png']];
+const sel=$('#map'),img=$('#img'),view=$('#view'),st=$('#state');
+sel.innerHTML=MAPS.map(m=>`<option>${esc(m[0])}</option>`).join('')+'<option>The Lab</option>';
+$('#credit').innerHTML='Map artwork by <a href="https://reemr.se" target="_blank" rel="noopener">re3mr</a>, loaded from his site. Not hosted or owned by RaidLog.';
+let x=0,y=0,z=1,fit=1;
+const apply=()=>{img.style.transform=`translate(${x}px,${y}px) scale(${z})`};
+function reset(){const w=img.naturalWidth,h=img.naturalHeight,vw=view.clientWidth,vh=view.clientHeight;if(!w)return;fit=Math.min(vw/w,vh/h);z=fit;x=(vw-w*z)/2;y=(vh-h*z)/2;apply()}
+function zoomAt(f,cx,cy){const nz=Math.max(fit*.8,Math.min(fit*12,z*f));x=cx-(cx-x)*nz/z;y=cy-(cy-y)*nz/z;z=nz;apply()}
+function show(){
+  const name=sel.value,m=MAPS.find(a=>a[0]===name);
+  drawQuests(name);
+  if(!m){img.removeAttribute('src');img.style.display='none';st.style.display='grid';st.innerHTML='No hosted image for The Lab here. <a href="https://tarkovforge.com/maps/the-lab" target="_blank" rel="noopener" style="pointer-events:auto">Open it on TarkovForge</a>';$('#open').removeAttribute('href');return}
+  st.style.display='grid';st.textContent='Loading map… large images can take a moment.';img.style.display='';
+  $('#open').href=m[1];img.src=m[1];
+}
+img.onload=()=>{st.style.display='none';reset()};
+img.onerror=()=>{st.style.display='grid';st.innerHTML='The map image could not be loaded. <a href="'+esc(img.src)+'" target="_blank" rel="noopener" style="pointer-events:auto">Open it directly</a>'};
+$('#zi').onclick=()=>zoomAt(1.4,view.clientWidth/2,view.clientHeight/2);
+$('#zo').onclick=()=>zoomAt(1/1.4,view.clientWidth/2,view.clientHeight/2);
+$('#zr').onclick=reset;
+view.addEventListener('wheel',e=>{e.preventDefault();const r=view.getBoundingClientRect();zoomAt(e.deltaY<0?1.15:1/1.15,e.clientX-r.left,e.clientY-r.top)},{passive:false});
+const P=new Map();let pd=0;
+view.addEventListener('pointerdown',e=>{view.setPointerCapture(e.pointerId);P.set(e.pointerId,[e.clientX,e.clientY]);view.classList.add('drag');if(P.size===2){const [a,b]=[...P.values()];pd=Math.hypot(a[0]-b[0],a[1]-b[1])}});
+view.addEventListener('pointermove',e=>{if(!P.has(e.pointerId))return;const o=P.get(e.pointerId);
+  if(P.size===1){x+=e.clientX-o[0];y+=e.clientY-o[1];apply()}
+  P.set(e.pointerId,[e.clientX,e.clientY]);
+  if(P.size===2){const [a,b]=[...P.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),r=view.getBoundingClientRect();if(pd)zoomAt(d/pd,(a[0]+b[0])/2-r.left,(a[1]+b[1])/2-r.top);pd=d}});
+const up=e=>{P.delete(e.pointerId);pd=0;if(!P.size)view.classList.remove('drag')};
+view.addEventListener('pointerup',up);view.addEventListener('pointercancel',up);
+window.addEventListener('resize',reset);
+sel.onchange=show;
+let TASKS=null;const done=new Set(load('done',[]));
+function drawQuests(name){
+  if(!TASKS)return;
+  const L=TASKS.filter(mine).filter(t=>t.map&&t.map.name.split(', ').includes(name)).sort((a,b)=>a.minPlayerLevel-b.minPlayerLevel||a.name.localeCompare(b.name));
+  $('#out').innerHTML=L.length?L.map(t=>`<div class="row${done.has(t.id)?' done':''}"><div><div class="t">${esc(t.name)}${avail(t,done)?'<span class="tag go">Available</span>':''}${t.kappaRequired?'<span class="tag">Kappa</span>':''}</div><div class="m">${esc(t.trader.name)} · level ${Math.max(1,t.minPlayerLevel)}</div><div class="m">${t.objectives.map(o=>esc(o.description)).join(' / ')}</div></div></div>`).join(''):'<p class="m">No quests are tied to this map.</p>';
+}
+gql('','tasks').then(d=>{TASKS=normTasks(d.tasks);drawQuests(sel.value)}).catch(fail);
+show();
+</script></body></html>
