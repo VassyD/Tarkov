@@ -1,7 +1,7 @@
 import {writeFileSync,mkdirSync} from 'node:fs';
 const API='https://api.tarkov.dev/graphql';
 const Q={
-  tasks:'{tasks{id name minPlayerLevel kappaRequired trader{name} map{name} objectives{description}}}',
+  tasks:'{tasks{id name minPlayerLevel kappaRequired factionName trader{name} map{name} taskRequirements{task{id}} objectives{description ... on TaskObjectiveItem{count foundInRaid item{id name}}}}}',
   hideout:'{hideoutStations{id name levels{level itemRequirements{count item{name}}}}}',
   ammo:'{ammo{item{name} caliber damage penetrationPower armorDamage initialSpeed}}'
 };
