@@ -12,17 +12,22 @@ async function get(p,must=true){
 }
 const T=await get('tasks'),Ten=await get('tasks_en'),H=await get('hideout'),Hen=await get('hideout_en'),I=await get('items'),Ien=await get('items_en');
 const TR=await get('traders',false),TRen=await get('traders_en',false);
+const MP=await get('maps',false),MPen=await get('maps_en',false);
 const iname=id=>Ien.data[id+' Name']||String(id);
 // Fallback trader names, used only if the traders files can't be read.
 const trName={'54cb50c76803fa8b248b4571':'Prapor','54cb57776803fa99248b456e':'Therapist','58330581ace78e27b8b10cee':'Skier','5935c25fb3acc3127c3d8cd9':'Peacekeeper','5a7c2eca46aef81a7ca2145d':'Mechanic','5ac3b934156ae10c4430e83c':'Ragman','5c0647fdd443bc2504c2d371':'Jaeger','579dc571d53a0658a154fbec':'Fence'};
 if(TR&&TRen){const d=TR.data?.traders??TR.data??{};for(const v of Object.values(d)){const n=TRen.data?.[v?.name];if(n&&v?.id)trName[v.id]=n}}
+
+const mapName={};
+if(MP&&MPen){const d=MP.data?.maps??MP.data??{};for(const m of Object.values(d)){const n=MPen.data?.[m?.name];if(n&&m?.id)mapName[m.id]=n}}
 
 const raw=Object.values(T.data.tasks??T.data),td=Ten.data;
 const rid=r=>r?.task?.id??r?.task??r?.taskId??r?.id;
 let dTotal=0,dHit=0;
 const tasks=raw.map(t=>({
   id:t.id,name:td[t.name]??t.name,minPlayerLevel:t.minPlayerLevel??1,kappaRequired:!!t.kappaRequired,factionName:t.factionName||'Any',
-  trader:{name:trName[t.trader]??String(t.trader)},map:null,
+  trader:{name:trName[t.trader]??String(t.trader)},
+  map:(()=>{const ids=[typeof t.map==='object'?t.map?.id:t.map,...(t.objectives||[]).flatMap(o=>o.maps||[])];const n=[...new Set(ids.map(i=>mapName[i]).filter(Boolean))];return n.length?{name:n.join(', ')}:null})(),
   taskRequirements:(t.taskRequirements||[]).filter(r=>!r.status||r.status.includes('complete')).map(r=>({task:{id:rid(r)}})).filter(r=>typeof r.task.id==='string'),
   objectives:(t.objectives||[]).map(o=>{
     const txt=td[o.description]??td[o.description+' description']??td[o.id];dTotal++;if(txt)dHit++;
@@ -47,9 +52,14 @@ const items=Object.values(I.data.items??I.data);
 const ammoRaw=items.filter(i=>(i.types||[]).includes('ammo')&&!i.types.includes('grenade'));
 const ammo=ammoRaw.map(i=>{const p=i.properties||i;return{item:{name:Ien.data[i.name]??i.name},caliber:String(p.caliber??''),damage:p.damage??'',penetrationPower:p.penetrationPower??'',armorDamage:p.armorDamage??'',initialSpeed:p.initialSpeed??''}});
 
+const market=items.map(i=>{const sells=(i.sellToTrader||[]).filter(x=>x.priceRUB>0).sort((a,b)=>b.priceRUB-a.priceRUB);
+  return{id:i.id,name:Ien.data[i.name]??i.name,price:i.avg24hPrice||i.lastLowPrice||0,slots:Math.max(1,(i.width||1)*(i.height||1)),
+    trader:sells[0]?{name:trName[sells[0].trader]??'Trader',price:sells[0].priceRUB}:null,change:i.changeLast48hPercent??null,icon:i.iconLink||''}}).filter(i=>i.price>0||i.trader);
+
 mkdirSync('data',{recursive:true});
 writeFileSync('data/tasks.json',JSON.stringify({tasks}));
 writeFileSync('data/hideout.json',JSON.stringify({hideoutStations:stations}));
+writeFileSync('data/items.json',JSON.stringify({items:market}));
 writeFileSync('data/ammo.json',JSON.stringify({ammo}));
 
 // Diagnostics for checking the conversion in the Action log.
@@ -60,6 +70,7 @@ console.log('factions:',[...new Set(tasks.map(t=>t.factionName))].join(','),'| t
 const col=tasks.find(t=>t.name==='Collector');
 console.log('Collector item objectives:',col?col.objectives.filter(o=>o.item).length:'task not found');
 if(col)console.log('Collector items:',col.objectives.filter(o=>o.item).map(o=>o.item.name+(o.count>1?' x'+o.count:'')).join(' | '));
+console.log('market items',market.length,'| maps resolved',Object.keys(mapName).length,'| tasks with a map',tasks.filter(t=>t.map).length);
 console.log('hideout stations',stations.length,'| ammo',ammo.length);
 const bullet=ammoRaw[0];
 console.log('ammo item keys:',Object.keys(bullet).join(','));
