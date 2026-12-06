@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hideout | RaidLog</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css"></head><body>
+<main><h1>Hideout</h1><div id="prog"></div>
+<details open id="need"><summary>Items still needed</summary><div id="needlist" class="m"></div></details>
+<div id="out"><p class="m">Loading stations…</p></div></main>
+<script src="app.js"></script>
+<script>
+nav('hideout');
+const built=new Set(load('hideout',[]));
+gql('{hideoutStations{id name levels{level itemRequirements{count item{name}}}}}','hideout').then(d=>{
+  const S=d.hideoutStations.filter(s=>s.levels.length).sort((a,b)=>a.name.localeCompare(b.name));
+  const key=(s,l)=>s.id+':'+l.level;
+  function draw(){
+    const need={};let total=0;
+    S.forEach(s=>s.levels.forEach(l=>{total++;if(!built.has(key(s,l)))l.itemRequirements.forEach(r=>need[r.item.name]=(need[r.item.name]||0)+r.count)}));
+    bar($('#prog'),built.size,total);
+    const e=Object.entries(need).sort((a,b)=>b[1]-a[1]);
+    $('#needlist').innerHTML=e.length?e.map(([n,c])=>`${esc(n)} ×${c}`).join(' · '):'Everything is built.';
+    const open=new Set([...document.querySelectorAll('#out details[open]')].map(x=>x.dataset.id));
+    $('#out').innerHTML=S.map(s=>`<details data-id="${s.id}"${open.has(s.id)?' open':''}><summary>${esc(s.name)} <span class="m">${s.levels.filter(l=>built.has(key(s,l))).length}/${s.levels.length}</span></summary>${s.levels.map(l=>`<label class="row${built.has(key(s,l))?' done':''}"><input type="checkbox" data-k="${key(s,l)}" ${built.has(key(s,l))?'checked':''}><div><div class="t">Level ${l.level}</div><div class="m">${l.itemRequirements.map(r=>esc(r.item.name)+' ×'+r.count).join(', ')||'No items required'}</div></div></label>`).join('')}</details>`).join('');
+  }
+  $('#out').addEventListener('change',e=>{const k=e.target.dataset.k;if(!k)return;e.target.checked?built.add(k):built.delete(k);save('hideout',[...built]);draw()});
+  draw();
+}).catch(fail);
+</script></body></html>

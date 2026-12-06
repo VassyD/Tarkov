@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RaidLog: Tarkov progress tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css"></head><body>
+<main>
+<h1>Know your next task before you load into the raid.</h1>
+<p class="lead">A free, ad-free progress tracker for Escape from Tarkov. Check off quests and hideout upgrades, and compare ammo. Progress is saved in your browser.</p>
+<div class="grid">
+<a class="card" href="quests.html"><h3>Quests</h3><div class="m">Filter by trader, level or Kappa.</div><div id="q" style="margin-top:.6rem"></div></a>
+<a class="card" href="hideout.html"><h3>Hideout</h3><div class="m">Upgrades and the items they still need.</div><div id="h" style="margin-top:.6rem"></div></a>
+<a class="card" href="ammo.html"><h3>Ammo</h3><div class="m">Damage and penetration by caliber.</div></a>
+</div>
+<p class="m" style="margin-top:2.5rem">Fan-made and not affiliated with Battlestate Games. Data from the community API at tarkov.dev.</p>
+</main>
+<script src="app.js"></script>
+<script>
+nav('index');
+const dq=load('done',[]).length,dh=load('hideout',[]).length;
+$('#q').textContent=dq?dq+' quests completed':'Not started';
+$('#h').textContent=dh?dh+' upgrades built':'Not started';
+</script></body></html>

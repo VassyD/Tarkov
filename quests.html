@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quests | RaidLog</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css"></head><body>
+<main><h1>Quests</h1><div id="prog"></div>
+<div class="tools">
+<input type="search" id="q" placeholder="Search quests" aria-label="Search quests">
+<select id="trader" aria-label="Trader"></select>
+<label><input type="checkbox" id="kappa"> Kappa only</label>
+<label><input type="checkbox" id="hide"> Hide completed</label>
+</div>
+<div id="out"><p class="m">Loading quests…</p></div></main>
+<script src="app.js"></script>
+<script>
+nav('quests');
+const done=new Set(load('done',[]));
+gql('{tasks{id name minPlayerLevel kappaRequired trader{name} map{name} objectives{description}}}','tasks').then(d=>{
+  const T=d.tasks.slice().sort((a,b)=>a.minPlayerLevel-b.minPlayerLevel||a.name.localeCompare(b.name));
+  $('#trader').innerHTML='<option value="">All traders</option>'+[...new Set(T.map(t=>t.trader.name))].sort().map(t=>`<option>${esc(t)}</option>`).join('');
+  function draw(){
+    const q=$('#q').value.toLowerCase(),tr=$('#trader').value,k=$('#kappa').checked,h=$('#hide').checked;
+    const L=T.filter(t=>(!q||t.name.toLowerCase().includes(q))&&(!tr||t.trader.name===tr)&&(!k||t.kappaRequired)&&(!h||!done.has(t.id)));
+    bar($('#prog'),T.filter(t=>done.has(t.id)).length,T.length);
+    $('#out').innerHTML=L.length?L.map(t=>`<div class="row${done.has(t.id)?' done':''}"><input type="checkbox" data-id="${t.id}" ${done.has(t.id)?'checked':''} aria-label="Complete ${esc(t.name)}"><div><div class="t">${esc(t.name)}</div><div class="m">${esc(t.trader.name)} · level ${t.minPlayerLevel}${t.map?' · '+esc(t.map.name):''}${t.kappaRequired?' · Kappa':''}</div><div class="m">${t.objectives.map(o=>esc(o.description)).join(' / ')}</div></div></div>`).join(''):'<p class="m">No quests match these filters.</p>';
+  }
+  $('#out').addEventListener('change',e=>{const id=e.target.dataset.id;if(!id)return;e.target.checked?done.add(id):done.delete(id);save('done',[...done]);draw()});
+  ['input','change'].forEach(ev=>document.querySelector('.tools').addEventListener(ev,draw));
+  draw();
+}).catch(fail);
+</script></body></html>

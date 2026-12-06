@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ammo | RaidLog</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css"></head><body>
+<main><h1>Ammo</h1>
+<div class="tools"><select id="cal" aria-label="Caliber"></select></div>
+<div id="out"><p class="m">Loading ammo…</p></div></main>
+<script src="app.js"></script>
+<script>
+nav('ammo');
+gql('{ammo{item{name} caliber damage penetrationPower armorDamage initialSpeed}}','ammo').then(d=>{
+  const A=d.ammo.map(a=>({name:a.item.name,cal:a.caliber.replace(/^Caliber/,''),dmg:a.damage,pen:a.penetrationPower,arm:a.armorDamage,vel:a.initialSpeed}));
+  let sort='pen',dir=-1;
+  $('#cal').innerHTML='<option value="">All calibers</option>'+[...new Set(A.map(a=>a.cal))].sort().map(c=>`<option>${esc(c)}</option>`).join('');
+  function draw(){
+    const c=$('#cal').value,L=A.filter(a=>!c||a.cal===c).sort((x,y)=>(typeof x[sort]==='string'?x[sort].localeCompare(y[sort]):x[sort]-y[sort])*dir);
+    const H=[['name','Round'],['cal','Caliber'],['dmg','Damage'],['pen','Pen'],['arm','Armor dmg %'],['vel','Velocity m/s']];
+    $('#out').innerHTML='<div style="overflow-x:auto"><table><tr>'+H.map(h=>`<th data-s="${h[0]}">${h[1]}${sort===h[0]?(dir>0?' ▲':' ▼'):''}</th>`).join('')+'</tr>'+L.map(a=>`<tr><td>${esc(a.name)}</td><td>${esc(a.cal)}</td><td class="n">${a.dmg}</td><td class="n">${a.pen}</td><td class="n">${a.arm}</td><td class="n">${a.vel}</td></tr>`).join('')+'</table></div>';
+  }
+  $('#out').addEventListener('click',e=>{const s=e.target.dataset.s;if(!s)return;dir=sort===s?-dir:-1;sort=s;draw()});
+  $('#cal').addEventListener('change',draw);draw();
+}).catch(fail);
+</script></body></html>
