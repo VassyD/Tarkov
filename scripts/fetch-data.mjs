@@ -1,29 +1,22 @@
+// Discovery step: shows the shape of json.tarkov.dev data in the Action log so the real converter can be written from evidence.
 import {writeFileSync,mkdirSync} from 'node:fs';
-const API='https://api.tarkov.dev/graphql';
-const Q={
-  tasks:'{tasks{id name minPlayerLevel kappaRequired factionName trader{name} map{name} taskRequirements{task{id}} objectives{description ... on TaskObjectiveItem{count foundInRaid item{id name}}}}}',
-  hideout:'{hideoutStations{id name levels{level itemRequirements{count item{name}}}}}',
-  ammo:'{ammo{item{name} caliber damage penetrationPower armorDamage initialSpeed}}'
+const BASE='https://json.tarkov.dev/';
+mkdirSync('data/raw',{recursive:true});
+const peek=v=>{
+  if(Array.isArray(v))return `array(${v.length}) first=${JSON.stringify(v[0]).slice(0,900)}`;
+  if(v&&typeof v==='object'){const k=Object.keys(v);return `object(${k.length} keys) keys=${k.slice(0,15).join(',')} first=${JSON.stringify(v[k[0]]).slice(0,900)}`}
+  return String(v).slice(0,300);
 };
-const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-mkdirSync('data',{recursive:true});
-let failed=0;
-for(const [key,query] of Object.entries(Q)){
-  let ok=false;
-  for(let attempt=1;attempt<=4&&!ok;attempt++){
-    try{
-      const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query})});
-      const t=await r.text();
-      if(!r.ok)throw new Error('HTTP '+r.status+' '+t.slice(0,200));
-      const j=JSON.parse(t);
-      if(j.errors)throw new Error('GraphQL '+JSON.stringify(j.errors).slice(0,200));
-      writeFileSync(`data/${key}.json`,JSON.stringify(j.data));
-      console.log(key,'ok',t.length,'bytes');ok=true;
-    }catch(e){
-      console.error(key,'attempt',attempt,'failed:',e.message);
-      if(attempt<4)await sleep(30000);
-    }
-  }
-  if(!ok)failed++;
+const SAVE=new Set(['regular/tasks','regular/tasks_en','regular/hideout','regular/hideout_en']);
+const PATHS=['endpoints',...SAVE,'regular/items','regular/items_en'];
+for(const p of PATHS){
+  try{
+    const r=await fetch(BASE+p);
+    const t=await r.text();
+    console.log('==',p,'HTTP',r.status,t.length,'bytes');
+    if(!r.ok){console.log(t.slice(0,300));continue}
+    let v;try{v=JSON.parse(t)}catch{console.log('not JSON:',t.slice(0,1500));continue}
+    console.log(peek(v));
+    if(SAVE.has(p))writeFileSync('data/raw/'+p.split('/').pop()+'.json',t);
+  }catch(e){console.log('==',p,'failed:',e.message)}
 }
-process.exit(failed?1:0);
