@@ -7,7 +7,7 @@ const save=(k,v)=>{localStorage.setItem('p:'+k,JSON.stringify(v));localStorage.s
   if(sb){clearTimeout(pushTimer);pushTimer=setTimeout(()=>push().catch(()=>{}),1500)}};
 // Data is fetched from json.tarkov.dev by a GitHub Action (scripts/fetch-data.mjs) and served from data/ on the same site.
 async function gql(_q,key){
-  const r=await fetch('data/'+key+'.json');
+  const r=await fetch('data/'+key+'.json',{cache:'no-cache'});
   if(!r.ok)throw new Error('data/'+key+'.json returned '+r.status+'. Run the "Update Tarkov data" action once');
   return r.json();
 }
