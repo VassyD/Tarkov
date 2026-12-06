@@ -1,33 +1,56 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Quests | RaidLog</title>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css"></head><body>
-<main><h1>Quests</h1><div id="prog"></div>
+<link rel="stylesheet" href="style.css">
+<style>
+.counts{display:flex;gap:1.5rem;margin:.75rem 0}.counts div b{display:block;font:700 2rem/1 "Barlow Condensed",sans-serif}
+.chips{display:flex;flex-wrap:wrap;gap:.4rem;margin:1rem 0}
+.chip{cursor:pointer;padding:.25rem .7rem;border-radius:999px}.chip.on{background:var(--accent);color:#14181b;border-color:var(--accent)}
+.row a.t{color:inherit;text-decoration:none}.row a.t:hover{text-decoration:underline}
+</style></head><body>
+<main><h1>Quests</h1>
+<p class="lead">Every task by trader. Tick quests off as you finish them, or open one for objectives, requirements and what it unlocks.</p>
+<div class="counts"><div><b id="cd">0</b>Done</div><div><b id="cl">0</b>Left</div><div><b id="ct">0</b>Total</div></div>
+<div class="chips" id="chips"></div>
 <div class="tools">
 <input type="search" id="q" placeholder="Search quests" aria-label="Search quests">
-<select id="trader" aria-label="Trader"></select>
+<select id="map" aria-label="Map"></select>
 <label><input type="checkbox" id="av"> Available now</label>
 <label><input type="checkbox" id="kappa"> Kappa only</label>
 <label><input type="checkbox" id="hide"> Hide completed</label>
+<span class="m" id="found"></span>
 </div>
 <div id="out"><p class="m">Loading quests…</p></div></main>
 <script src="app.js"></script>
 <script>
 nav('quests');
 const done=new Set(load('done',[]));
+let trader='';
 gql('','tasks').then(d=>{
   const A=normTasks(d.tasks),name=Object.fromEntries(A.map(t=>[t.id,t.name]));
   const T=A.filter(mine).sort((a,b)=>a.minPlayerLevel-b.minPlayerLevel||a.name.localeCompare(b.name));
-  $('#trader').innerHTML='<option value="">All traders</option>'+[...new Set(T.map(t=>t.trader.name))].sort().map(t=>`<option>${esc(t)}</option>`).join('');
+  const traders=[...new Set(T.map(t=>t.trader.name))].sort();
+  const maps=[...new Set(T.flatMap(t=>t.map?t.map.name.split(', '):[]))].sort();
+  $('#map').innerHTML='<option value="">All maps</option>'+maps.map(m=>`<option>${esc(m)}</option>`).join('');
+  const chips=()=>{$('#chips').innerHTML=['All traders',...traders].map(n=>`<button class="chip${(n==='All traders'&&!trader)||n===trader?' on':''}" data-t="${esc(n==='All traders'?'':n)}">${esc(n)}</button>`).join('')};
   function draw(){
-    const q=$('#q').value.toLowerCase(),tr=$('#trader').value,k=$('#kappa').checked,h=$('#hide').checked,v=$('#av').checked;
-    const L=T.filter(t=>(!q||t.name.toLowerCase().includes(q))&&(!tr||t.trader.name===tr)&&(!k||t.kappaRequired)&&(!h||!done.has(t.id))&&(!v||avail(t,done)));
-    bar($('#prog'),T.filter(t=>done.has(t.id)).length,T.length);
-    $('#out').innerHTML=L.length?L.map(t=>{
-      const need=t.taskRequirements.filter(r=>!done.has(r.task.id)).map(r=>name[r.task.id]).filter(Boolean);
-      return `<div class="row${done.has(t.id)?' done':''}"><input type="checkbox" data-id="${t.id}" ${done.has(t.id)?'checked':''} aria-label="Complete ${esc(t.name)}"><div><div class="t">${esc(t.name)}${avail(t,done)?'<span class="tag go">Available</span>':''}${t.kappaRequired?'<span class="tag">Kappa</span>':''}</div><div class="m">${esc(t.trader.name)} · level ${Math.max(1,t.minPlayerLevel)}${t.map?' · '+esc(t.map.name):''}</div><div class="m">${t.objectives.map(o=>esc(o.description)).join(' / ')}</div>${(t.traderLevels||[]).length?`<div class="m">Needs trader level: ${t.traderLevels.map(r=>esc(r.trader)+' LL'+r.level).join(', ')}</div>`:''}${!done.has(t.id)&&need.length?`<div class="m">Needs first: ${need.map(esc).join(', ')}</div>`:''}</div></div>`}).join(''):'<p class="m">No quests match these filters.</p>';
+    const q=$('#q').value.toLowerCase(),mp=$('#map').value,k=$('#kappa').checked,h=$('#hide').checked,v=$('#av').checked;
+    const nd=T.filter(t=>done.has(t.id)).length;
+    $('#cd').textContent=nd;$('#cl').textContent=T.length-nd;$('#ct').textContent=T.length;
+    chips();
+    const L=T.filter(t=>(!q||t.name.toLowerCase().includes(q))&&(!trader||t.trader.name===trader)&&(!mp||(t.map&&t.map.name.split(', ').includes(mp)))&&(!k||t.kappaRequired)&&(!h||!done.has(t.id))&&(!v||avail(t,done)));
+    $('#found').textContent=L.length+' quests found';
+    const by={};L.forEach(t=>(by[t.trader.name]??=[]).push(t));
+    const open=new Set([...document.querySelectorAll('#out details[open]')].map(x=>x.dataset.g));
+    const first=!document.querySelector('#out details');
+    $('#out').innerHTML=Object.keys(by).sort().map(g=>{
+      const all=T.filter(t=>t.trader.name===g),dn=all.filter(t=>done.has(t.id)).length;
+      return `<details data-g="${esc(g)}"${first||open.has(g)||trader||q?' open':''}><summary>${esc(g)} <span class="m">${dn}/${all.length}</span></summary>${by[g].map(t=>{
+        const need=t.taskRequirements.filter(r=>!done.has(r.task.id)).map(r=>name[r.task.id]).filter(Boolean);
+        return `<div class="row${done.has(t.id)?' done':''}"><input type="checkbox" data-id="${t.id}" ${done.has(t.id)?'checked':''} aria-label="Complete ${esc(t.name)}"><div><div class="t"><a class="t" href="task.html?id=${t.id}">${esc(t.name)}</a>${avail(t,done)?'<span class="tag go">Available</span>':''}${t.kappaRequired?'<span class="tag">Kappa</span>':''}</div><div class="m">Level ${Math.max(1,t.minPlayerLevel)}${t.map?' · '+esc(t.map.name):''}${(t.traderLevels||[]).length?' · Needs '+t.traderLevels.map(r=>esc(r.trader)+' LL'+r.level).join(', '):''}</div>${!done.has(t.id)&&need.length?`<div class="m">Needs first: ${need.map(esc).join(', ')}</div>`:''}</div></div>`}).join('')}</details>`}).join('')||'<p class="m">No quests match these filters.</p>';
   }
   $('#out').addEventListener('change',e=>{const id=e.target.dataset.id;if(!id)return;e.target.checked?done.add(id):done.delete(id);save('done',[...done]);draw()});
+  $('#chips').addEventListener('click',e=>{if(e.target.dataset.t===undefined)return;trader=e.target.dataset.t;draw()});
   ['input','change'].forEach(ev=>document.querySelector('.tools').addEventListener(ev,draw));
   draw();
 }).catch(fail);

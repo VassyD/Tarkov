@@ -1,0 +1,41 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quest | RaidLog</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+.back{display:inline-block;margin-bottom:1rem;color:var(--mute)}
+.tags{display:flex;flex-wrap:wrap;gap:.4rem;margin:.5rem 0}
+ol.obj{padding-left:1.4rem}ol.obj li{margin:.4rem 0}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:.3rem 1.2rem}dt{color:var(--mute)}dd{margin:0}
+.done-btn{margin:1rem 0;cursor:pointer;padding:.55rem 1rem}
+.qimg{float:right;max-width:96px;margin:0 0 1rem 1rem}
+</style></head><body>
+<main><a class="back" href="quests.html">← Back to Quests</a>
+<div id="out"><p class="m">Loading quest…</p></div></main>
+<script src="app.js"></script>
+<script>
+nav('quests');
+const id=new URLSearchParams(location.search).get('id');
+const done=new Set(load('done',[]));
+gql('','tasks').then(d=>{
+  const A=normTasks(d.tasks),by=Object.fromEntries(A.map(t=>[t.id,t])),t=by[id];
+  if(!t){$('#out').innerHTML='<p class="err">Quest not found. Go back to the Quests page and pick one.</p>';return}
+  document.title=t.name+' | RaidLog';
+  const link=q=>`<a href="task.html?id=${q.id}">${esc(q.name)}</a>`;
+  const prev=t.taskRequirements.map(r=>by[r.task.id]).filter(Boolean),next=A.filter(q=>q.taskRequirements.some(r=>r.task.id===t.id));
+  const more=A.filter(q=>q.trader.name===t.trader.name&&q.id!==t.id&&mine(q)&&!done.has(q.id)).sort((a,b)=>Math.abs(a.minPlayerLevel-t.minPlayerLevel)-Math.abs(b.minPlayerLevel-t.minPlayerLevel)).slice(0,6);
+  function draw(){
+    const ok=done.has(t.id);
+    $('#out').innerHTML=`${t.image?`<img class="qimg" src="${esc(t.image)}" alt="" onerror="this.remove()">`:''}<h1>${esc(t.name)}</h1>
+    <div class="tags"><span class="tag">${esc(t.trader.name)}</span>${(t.traderLevels||[]).map(r=>`<span class="tag">${esc(r.trader)} LL${r.level}</span>`).join('')}${t.map?`<span class="tag">${esc(t.map.name)}</span>`:''}${t.kappaRequired?'<span class="tag go">Kappa</span>':''}${!ok&&avail(t,done)?'<span class="tag go">Available</span>':''}</div>
+    <button class="done-btn" id="dn">${ok?'Completed. Click to undo':'Mark as done'}</button>
+    <h2>Objectives</h2><ol class="obj">${t.objectives.map(o=>`<li>${esc(o.description)}${o.item?` <span class="m">(${esc(o.item.name)}${o.count>1?' ×'+o.count:''}${o.foundInRaid?', found in raid':''})</span>`:''}</li>`).join('')||'<li class="m">No objectives listed.</li>'}</ol>
+    <h2>Task information</h2><dl><dt>Given by</dt><dd>${esc(t.trader.name)}</dd><dt>Location</dt><dd>${t.map?esc(t.map.name):'Any'}</dd><dt>Minimum level</dt><dd>${Math.max(1,t.minPlayerLevel)}</dd><dt>Kappa required</dt><dd>${t.kappaRequired?'Yes':'No'}</dd><dt>Loyalty required</dt><dd>${(t.traderLevels||[]).length?t.traderLevels.map(r=>esc(r.trader)+' LL'+r.level).join(', '):'None'}</dd>${t.wikiLink?`<dt>Wiki</dt><dd><a href="${esc(t.wikiLink)}" target="_blank" rel="noopener">Open wiki page</a></dd>`:''}</dl>
+    <h2>Quest chain</h2><dl><dt>Previous</dt><dd>${prev.length?prev.map(link).join(', '):'None. This quest can be started first.'}</dd><dt>Leads to</dt><dd>${next.length?next.map(link).join(', '):'None. This is the end of the chain.'}</dd></dl>
+    <h2>Rewards</h2><dl><dt>Experience</dt><dd>${t.experience?'+'+t.experience.toLocaleString()+' EXP':'Not listed'}</dd></dl>
+    <h2>More ${esc(t.trader.name)} quests</h2>${more.map(q=>`<div class="row"><div><div class="t">${link(q)}</div><div class="m">Level ${Math.max(1,q.minPlayerLevel)}${q.map?' · '+esc(q.map.name):''}</div></div></div>`).join('')||'<p class="m">Nothing left to show.</p>'}`;
+    $('#dn').onclick=()=>{ok?done.delete(t.id):done.add(t.id);save('done',[...done]);draw()};
+  }
+  draw();
+}).catch(fail);
+</script></body></html>
