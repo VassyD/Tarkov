@@ -37,3 +37,6 @@ td.n{font-variant-numeric:tabular-nums}
 .err{color:#d9534f}
 @media(max-width:760px){body{grid-template-columns:1fr}aside{position:static;height:auto;display:flex;flex-wrap:wrap;gap:.2rem .8rem;align-items:center}.grp{display:none}.set{margin:0;grid-auto-flow:column}}
 @media(prefers-reduced-motion:no-preference){.bar i{transition:width .3s}}
+.acct{margin-top:1.5rem;display:grid;gap:.5rem}
+.acct button{cursor:pointer}
+td img{width:32px;height:32px;vertical-align:middle;margin-right:.5rem;object-fit:contain}

@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Market | RaidLog</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css"></head><body>
+<main><h1>Market</h1>
+<p class="lead">Compare the flea market with the best trader offer for each item. Prices are in roubles and refresh once a day.</p>
+<div class="tools">
+<input type="search" id="q" placeholder="Search items" aria-label="Search items">
+<select id="sort" aria-label="Sort by"><option value="price">Highest flea price</option><option value="slot">Highest price per slot</option><option value="trader">Highest trader price</option><option value="chg">Biggest 48h rise</option></select>
+</div>
+<div id="out"><p class="m">Loading items…</p></div></main>
+<script src="app.js"></script>
+<script>
+nav('market');
+gql('','items').then(d=>{
+  const A=d.items,fmt=n=>n?Math.round(n).toLocaleString()+' ₽':'–';
+  const keys={price:i=>i.price,slot:i=>i.price/i.slots,trader:i=>i.trader?i.trader.price:0,chg:i=>i.change??-1e9};
+  function draw(){
+    const q=$('#q').value.toLowerCase(),k=keys[$('#sort').value];
+    const all=A.filter(i=>!q||i.name.toLowerCase().includes(q)).sort((a,b)=>k(b)-k(a)),L=all.slice(0,150);
+    $('#out').innerHTML=L.length?`<p class="m">Showing ${L.length} of ${all.length} items.</p><div style="overflow-x:auto"><table><tr><th>Item</th><th>Flea (24h avg)</th><th>Per slot</th><th>Best trader</th><th>Sell to</th></tr>`+L.map(i=>{
+      const to=i.trader&&i.trader.price>i.price?i.trader.name:(i.price?'Flea':'');
+      return `<tr><td>${i.icon?`<img src="${esc(i.icon)}" alt="" loading="lazy">`:''}${esc(i.name)}</td><td class="n">${fmt(i.price)}</td><td class="n">${fmt(i.price/i.slots)}</td><td class="n">${i.trader?fmt(i.trader.price)+' '+esc(i.trader.name):'–'}</td><td>${esc(to)}</td></tr>`}).join('')+'</table></div>':'<p class="m">No items match that search.</p>';
+  }
+  ['input','change'].forEach(ev=>document.querySelector('.tools').addEventListener(ev,draw));
+  draw();
+}).catch(fail);
+</script></body></html>
