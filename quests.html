@@ -5,7 +5,7 @@
 <style>
 
 .chips{display:flex;flex-wrap:wrap;gap:.4rem;margin:1rem 0}
-.chip{cursor:pointer;padding:.3rem .85rem;border-radius:999px;font-size:.9rem}.chip.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+.chip{cursor:pointer;padding:.3rem .85rem;border-radius:999px;font-size:.9rem}.chip.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
 .row a.t{color:inherit;text-decoration:none}.row a.t:hover{text-decoration:underline}
 </style></head><body>
 <main><h1>Quests</h1>
@@ -52,6 +52,7 @@ gql('','tasks').then(d=>{
   $('#out').addEventListener('change',e=>{const id=e.target.dataset.id;if(!id)return;e.target.checked?done.add(id):done.delete(id);save('done',[...done]);draw()});
   $('#chips').addEventListener('click',e=>{if(e.target.dataset.t===undefined)return;trader=e.target.dataset.t;draw()});
   ['input','change'].forEach(ev=>document.querySelector('.tools').addEventListener(ev,draw));
+  $('#q').value=new URLSearchParams(location.search).get('q')||'';
   draw();
 }).catch(fail);
 </script></body></html>

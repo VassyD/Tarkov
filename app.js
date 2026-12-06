@@ -55,12 +55,38 @@ function acct(session){
     $('#so').onclick=async()=>{await sb.auth.signOut();location.reload()};
   }
 }
+const ICON={
+ home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',
+ target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>',
+ flame:'<path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z"/>',
+ building:'<rect x="4" y="3" width="16" height="18"/><path d="M8 7h2M14 7h2M8 11h2M14 11h2M8 15h2M14 15h2"/>',
+ map:'<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>',
+ crosshair:'<circle cx="12" cy="12" r="8"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
+ trend:'<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+ search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+ chev:'<path d="M6 9l6 6 6-6"/>'};
+const svg=(n,z=18)=>`<svg width="${z}" height="${z}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
+const icon=id=>`https://assets.tarkov.dev/${id}-icon.webp`;
 function nav(on){
-  const G=[['Stash',[['index','Dashboard'],['quests','Quests'],['kappa','Kappa'],['hideout','Hideout']]],['Intel',[['maps','Maps'],['ammo','Ammo'],['market','Market']]]];
-  document.body.insertAdjacentHTML('afterbegin','<aside><b class="brand">RaidLog</b>'+G.map(([g,l])=>`<div class="grp">${g}</div>`+l.map(([h,n])=>`<a href="${h}.html"${h===on?' class="on"':''}>${n}</a>`).join('')).join('')+`<div class="set"><label>Your level<input type="number" id="lvl" min="1" max="79" value="${S.level}"></label><label>Faction<select id="fac"><option>USEC</option><option>BEAR</option></select></label></div><div class="set" id="acct"></div></aside>`);
+  document.head.insertAdjacentHTML('beforeend','<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">');
+  const G=[['Stash',[['index','Dashboard','home'],['quests','Quests','target'],['kappa','Kappa','flame'],['hideout','Hideout','building']]],['Intel',[['maps','Maps','map'],['ammo','Ammo','crosshair'],['market','Market','trend']]]];
+  let closed=[];try{closed=JSON.parse(localStorage.getItem('p:navClosed')||'[]')}catch(e){}
+  document.body.insertAdjacentHTML('afterbegin',
+   '<aside><a class="brand" href="index.html"><span class="logo">R</span>RAIDLOG</a><nav>'
+   +G.map(([g,l])=>`<details class="navg" data-g="${g}"${closed.includes(g)?'':' open'}><summary>${g}${svg('chev',16)}</summary>${l.map(([h,n,ic])=>`<a href="${h}.html"${h===on?' class="on"':''}>${svg(ic)}${n}</a>`).join('')}</details>`).join('')
+   +'</nav></aside>'
+   +`<header class="top"><div class="search">${svg('search',16)}<input id="gs" type="search" placeholder="Search quests... (Ctrl+K)" aria-label="Search quests"></div>`
+   +`<div class="topr"><select id="fac" aria-label="Faction"><option>USEC</option><option>BEAR</option></select><label class="lvl">LVL <input type="number" id="lvl" min="1" max="79" value="${S.level}" aria-label="Your level"></label>`
+   +'<div class="signwrap"><button id="signin" class="btn">Sign in</button><div class="pop" id="acct" hidden></div></div></div></header>');
+  document.querySelectorAll('.navg').forEach(d=>d.addEventListener('toggle',()=>{
+    const c=[...document.querySelectorAll('.navg:not([open])')].map(x=>x.dataset.g);localStorage.setItem('p:navClosed',JSON.stringify(c))}));
   $('#fac').value=S.faction;
   $('#lvl').onchange=e=>{save('level',Math.max(1,Math.min(79,+e.target.value||1)));setTimeout(()=>location.reload(),200)};
   $('#fac').onchange=e=>{save('faction',e.target.value);setTimeout(()=>location.reload(),200)};
-  initSync().then(acct).catch(()=>{$('#acct').innerHTML='<span class="m">Sync is unavailable right now.</span>'});
+  $('#gs').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.value.trim())location.href='quests.html?q='+encodeURIComponent(e.target.value.trim())});
+  document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('#gs').focus()}});
+  $('#signin').onclick=e=>{e.stopPropagation();$('#acct').hidden=!$('#acct').hidden};
+  document.addEventListener('click',e=>{if(!e.target.closest('.signwrap'))$('#acct').hidden=true});
+  initSync().then(ses=>{acct(ses);$('#signin').textContent=ses?'Synced':(ses===null?'Sync off':'Sign in')}).catch(()=>{$('#acct').innerHTML='<span class="m">Sync is unavailable right now.</span>'});
 }
 function bar(el,n,total){el.innerHTML=`<span class="m">${n} of ${total} done</span><div class="bar"><i style="width:${total?n/total*100:0}%"></i></div>`}

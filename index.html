@@ -2,20 +2,30 @@
 <title>RaidLog: Tarkov progress tracker</title>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css"></head><body>
-<main><h1>Plan your next raid before you load in.</h1>
-<p class="lead">Set your level and faction in the sidebar. RaidLog shows which quests you can start now and how far you are from Kappa. Progress is saved in this browser.</p>
-<div id="out"><p class="m">Loading…</p></div>
-<p class="m" style="margin-top:2.5rem">Fan-made and not affiliated with Battlestate Games. Data from tarkov.dev.</p></main>
+<main>
+<section class="hero"><div class="hero-in">
+ <div><span class="pill">No ads · Free · Fan-made</span>
+  <h1>Your edge in<br><span>every raid</span></h1>
+  <p class="lead">An Escape from Tarkov tracker. Quests, Kappa, hideout, ammo, maps and flea prices in one place. Set your level and faction at the top, and RaidLog shows what you can start now.</p>
+  <div class="actions"><a class="p" href="quests.html">Start tracking</a><a href="kappa.html">Kappa checklist</a></div>
+  <p class="m">No signup required. Progress saves in this browser.</p></div>
+ <div class="panel"><h3>Your progress</h3><div id="out"><p class="m">Loading…</p></div></div>
+</div>
+<div class="stats" id="stats"></div></section>
+<h2>Next up</h2><div id="next"></div>
+<p class="m" style="margin-top:2.5rem">Fan-made and not affiliated with Battlestate Games. Escape from Tarkov names, items and art belong to their owners. Data from tarkov.dev.</p></main>
 <script src="app.js"></script>
 <script>
 nav('index');
-Promise.all([gql('','tasks'),gql('','hideout')]).then(([a,b])=>{
-  const T=normTasks(a.tasks).filter(mine),done=new Set(load('done',[]));
+Promise.all([gql('','tasks'),gql('','hideout'),gql('','ammo')]).then(([a,b,c])=>{
+  const A=normTasks(a.tasks),T=A.filter(mine),done=new Set(load('done',[])),got=load('kappaItems',[]);
   const av=T.filter(t=>avail(t,done)).sort((x,y)=>x.minPlayerLevel-y.minPlayerLevel||x.name.localeCompare(y.name));
   const kq=T.filter(t=>t.kappaRequired),kd=kq.filter(t=>done.has(t.id)).length;
+  const col=A.find(t=>t.name==='Collector'),ci=col?col.objectives.filter(o=>o.item).length:0;
   const hl=b.hideoutStations.reduce((n,s)=>n+s.levels.length,0),hb=load('hideout',[]).length;
-  const c=(href,n,l)=>`<a class="card" href="${href}"><b>${n}</b>${l}</a>`;
-  $('#out').innerHTML=`<div class="grid">${c('quests.html',av.length,'quests you can start now')}${c('quests.html',T.filter(t=>done.has(t.id)).length+' / '+T.length,'quests completed')}${c('kappa.html',kd+' / '+kq.length,'Kappa quests done')}${c('hideout.html',hb+' / '+hl,'hideout levels built')}</div>
-  <h2>Next up</h2>${av.slice(0,8).map(t=>`<div class="row"><div><div class="t">${esc(t.name)}${t.kappaRequired?'<span class="tag">Kappa</span>':''}</div><div class="m">${esc(t.trader.name)} · level ${t.minPlayerLevel}</div></div></div>`).join('')||'<p class="m">Nothing available. Raise your level in the sidebar, or finish the prerequisites on the Quests page.</p>'}`;
-}).catch(fail);
+  const nd=T.filter(t=>done.has(t.id)).length,L=(l,v)=>`<div class="line"><span>${l}</span><b>${v}</b></div>`;
+  $('#out').innerHTML=L('Quests done',nd+' / '+T.length)+L('Available now',av.length)+L('Kappa quests',kd+' / '+kq.length)+L('Collector items',got.length+' / '+ci)+L('Hideout levels',hb+' / '+hl)+`<div class="bar"><i style="width:${T.length?nd/T.length*100:0}%"></i></div>`;
+  $('#stats').innerHTML=[[T.length,'Quests tracked'],[ci,'Collector items'],[b.hideoutStations.length,'Hideout stations'],[c.ammo.length,'Ammo types']].map(([n,l])=>`<div><b>${n}</b>${l}</div>`).join('');
+  $('#next').innerHTML=av.slice(0,8).map(t=>`<div class="row"><div><div class="t"><a class="t" href="task.html?id=${t.id}">${esc(t.name)}</a>${t.kappaRequired?'<span class="tag">Kappa</span>':''}</div><div class="m">${esc(t.trader.name)} · level ${Math.max(1,t.minPlayerLevel)}${t.map?' · '+esc(t.map.name):''}</div></div></div>`).join('')||'<p class="m">Nothing available. Raise your level at the top, or finish the prerequisites on the Quests page.</p>';
+}).catch(e=>{$('#out').innerHTML='<p class="err">Could not load data: '+esc(e.message)+'.</p>'});
 </script></body></html>

@@ -3,24 +3,43 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css"></head><body>
 <main><h1>Kappa</h1>
-<p class="lead">Finish every Kappa-required quest, then hand in the Collector items.</p>
-<div id="out"><p class="m">Loading…</p></div></main>
+<div id="info"></div>
+<h2>Collector items checklist</h2>
+<div class="tools"><span class="tabs" id="tabs"></span><span class="m" id="shown"></span></div>
+<div id="pi"></div><div class="items" id="items"></div>
+<h2>Kappa quests</h2><div id="pq"></div><div id="out"><p class="m">Loading…</p></div></main>
 <script src="app.js"></script>
 <script>
 nav('kappa');
 const done=new Set(load('done',[])),got=new Set(load('kappaItems',[]));
+let tab='all';
 gql('','tasks').then(d=>{
-  const A=normTasks(d.tasks),T=A.filter(mine).filter(t=>t.kappaRequired).sort((a,b)=>a.minPlayerLevel-b.minPlayerLevel);
+  const A=normTasks(d.tasks),byId=Object.fromEntries(A.map(t=>[t.id,t])),T=A.filter(mine).filter(t=>t.kappaRequired).sort((a,b)=>a.minPlayerLevel-b.minPlayerLevel);
   const col=A.find(t=>t.name==='Collector'),items=col?col.objectives.filter(o=>o.item):[];
-  function draw(){
-    $('#out').innerHTML=`<h2>Collector items</h2><div id="pi"></div>${items.length?items.map(o=>`<label class="row${got.has(o.item.id)?' done':''}"><input type="checkbox" data-i="${o.item.id}" ${got.has(o.item.id)?'checked':''}><div><div class="t">${esc(o.item.name)}</div><div class="m">${o.count>1?'×'+o.count:''}${o.foundInRaid?' found in raid':''}</div></div></label>`).join(''):'<p class="m">Collector items are not in the saved data yet. Re-run the "Update Tarkov data" action.</p>'}<h2>Kappa quests</h2><div id="pq"></div>${T.map(t=>`<label class="row${done.has(t.id)?' done':''}"><input type="checkbox" data-q="${t.id}" ${done.has(t.id)?'checked':''}><div><div class="t">${esc(t.name)}${avail(t,done)?'<span class="tag go">Available</span>':''}</div><div class="m">${esc(t.trader.name)} · level ${t.minPlayerLevel}</div></div></label>`).join('')}`;
-    bar($('#pi'),items.filter(o=>got.has(o.item.id)).length,items.length);
-    bar($('#pq'),T.filter(t=>done.has(t.id)).length,T.length);
+  if(col){
+    const pre=col.taskRequirements.map(r=>byId[r.task.id]).filter(Boolean),tl=col.traderLevels||[];
+    $('#info').innerHTML=`<div class="info"><h2>How to unlock Kappa</h2><p>Kappa is the reward for finishing <em>Collector</em>.</p>
+    ${col.minPlayerLevel?`<p>Level <em>${col.minPlayerLevel}</em> to receive Collector.</p>`:''}
+    ${tl.length?`<p>Loyalty needed: ${tl.map(r=>`<em>${esc(r.trader)} LL${r.level}</em>`).join(', ')}.</p>`:''}
+    ${pre.length?`<p>Finish ${pre.length} prerequisite quest${pre.length>1?'s':''}: ${pre.map(q=>`<a href="task.html?id=${q.id}">${esc(q.name)}</a>`).join(', ')}.</p>`:''}
+    <p>Hand in all <em>${items.length}</em> Collector items${items.some(o=>o.foundInRaid)?', found in raid':''}.</p>
+    <p class="m">${T.length} quests are flagged Kappa-required in the game data.</p></div>`;
   }
-  $('#out').addEventListener('change',e=>{const i=e.target.dataset.i,q=e.target.dataset.q;
+  function draw(){
+    const shown=items.filter(o=>tab==='all'||(tab==='found'?got.has(o.item.id):!got.has(o.item.id)));
+    const f=items.filter(o=>got.has(o.item.id)).length;
+    $('#tabs').innerHTML=[['all','All ('+items.length+')'],['found','Found ('+f+')'],['rem','Remaining ('+(items.length-f)+')']].map(([k,l])=>`<button data-tab="${k}" class="${tab===k?'on':''}">${l}</button>`).join('');
+    $('#shown').textContent=shown.length+' of '+items.length+' items shown';
+    bar($('#pi'),f,items.length);
+    $('#items').innerHTML=items.length?shown.map(o=>`<label class="item${got.has(o.item.id)?' done':''}"><img class="ic" src="${icon(o.item.id)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><input type="checkbox" data-i="${o.item.id}" ${got.has(o.item.id)?'checked':''}><span>${esc(o.item.name)}${o.count>1?' ×'+o.count:''}</span></label>`).join(''):'<p class="m">Collector items are not in the saved data yet. Re-run the "Update Tarkov data" action.</p>';
+    bar($('#pq'),T.filter(t=>done.has(t.id)).length,T.length);
+    $('#out').innerHTML=T.map(t=>`<label class="row${done.has(t.id)?' done':''}"><input type="checkbox" data-q="${t.id}" ${done.has(t.id)?'checked':''}><div><div class="t"><a class="t" href="task.html?id=${t.id}">${esc(t.name)}</a>${avail(t,done)?'<span class="tag go">Available</span>':''}</div><div class="m">${esc(t.trader.name)} · level ${Math.max(1,t.minPlayerLevel)}</div></div></label>`).join('');
+  }
+  document.body.addEventListener('change',e=>{const i=e.target.dataset.i,q=e.target.dataset.q;
     if(i){e.target.checked?got.add(i):got.delete(i);save('kappaItems',[...got])}
     if(q){e.target.checked?done.add(q):done.delete(q);save('done',[...done])}
-    draw()});
+    if(i||q)draw()});
+  document.body.addEventListener('click',e=>{const k=e.target.dataset?.tab;if(k){tab=k;draw()}});
   draw();
 }).catch(fail);
 </script></body></html>

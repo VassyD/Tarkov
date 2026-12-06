@@ -19,7 +19,7 @@ gql('{hideoutStations{id name levels{level itemRequirements{count item{name}}}}}
     const e=Object.entries(need).sort((a,b)=>b[1]-a[1]);
     $('#needlist').innerHTML=e.length?e.map(([n,c])=>`${esc(n)} ×${c}`).join(' · '):'Everything is built.';
     const open=new Set([...document.querySelectorAll('#out details[open]')].map(x=>x.dataset.id));
-    $('#out').innerHTML=S.map(s=>`<details data-id="${s.id}"${open.has(s.id)?' open':''}><summary>${esc(s.name)} <span class="m">${s.levels.filter(l=>built.has(key(s,l))).length}/${s.levels.length}</span></summary>${s.levels.map(l=>`<label class="row${built.has(key(s,l))?' done':''}"><input type="checkbox" data-k="${key(s,l)}" ${built.has(key(s,l))?'checked':''}><div><div class="t">Level ${l.level}</div><div class="m">${l.itemRequirements.map(r=>esc(r.item.name)+' ×'+r.count).join(', ')||'No items required'}</div></div></label>`).join('')}</details>`).join('');
+    $('#out').innerHTML=S.map(s=>`<details data-id="${s.id}"${open.has(s.id)?' open':''}><summary>${esc(s.name)} <span class="m">${s.levels.filter(l=>built.has(key(s,l))).length}/${s.levels.length}</span></summary>${s.levels.map(l=>`<label class="row${built.has(key(s,l))?' done':''}"><input type="checkbox" data-k="${key(s,l)}" ${built.has(key(s,l))?'checked':''}><div><div class="t">Level ${l.level}</div><div class="m">${l.itemRequirements.map(r=>(r.item.id?`<img class="ic" src="${icon(r.item.id)}" alt="" loading="lazy" onerror="this.remove()">`:'')+esc(r.item.name)+' ×'+r.count).join(', ')||'No items required'}</div></div></label>`).join('')}</details>`).join('');
   }
   $('#out').addEventListener('change',e=>{const k=e.target.dataset.k;if(!k)return;e.target.checked?built.add(k):built.delete(k);save('hideout',[...built]);draw()});
   draw();
