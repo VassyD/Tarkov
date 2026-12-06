@@ -23,12 +23,28 @@ if(MP&&MPen){const d=MP.data?.maps??MP.data??{};for(const m of Object.values(d))
 
 const raw=Object.values(T.data.tasks??T.data),td=Ten.data;
 const rid=r=>r?.task?.id??r?.task??r?.taskId??r?.id;
+// Rewards: the layout of finishRewards was not visible in earlier logs, so this reads the usual keys defensively.
+const refId=x=>x==null?undefined:typeof x==='object'?x.id:x;
+const rewardLines=fr=>{
+  const out=[];if(!fr||typeof fr!=='object')return out;
+  const arr=k=>Array.isArray(fr[k])?fr[k]:[];
+  for(const x of arr('items')){
+    const inner=Array.isArray(x.items)?x.items:[x];
+    for(const y of inner){const id=refId(y.item??y.itemId??y.id);if(typeof id==='string')out.push((x.count||y.count||1)>1?`${x.count||y.count}× ${iname(id)}`:iname(id))}
+  }
+  for(const x of arr('traderStanding')){const n=trName[refId(x.trader)];if(n&&typeof x.standing==='number')out.push(`${n} reputation ${x.standing>0?'+':''}${x.standing}`)}
+  for(const x of arr('offerUnlock')){const id=refId(x.item),n=trName[refId(x.trader)];if(typeof id==='string')out.push(`Unlocks ${iname(id)}${n?' at '+n+(x.level?' LL'+x.level:''):''}`)}
+  for(const x of arr('traderUnlock')){const n=trName[refId(x.trader)];if(n)out.push(`Unlocks trader ${n}`)}
+  for(const x of arr('skillLevelReward')){if(x.name)out.push(`${x.name} +${x.level}`)}
+  return out;
+};
+let rwHit=0;
 let dTotal=0,dHit=0;
 const tasks=raw.map(t=>({
   id:t.id,name:td[t.name]??t.name,minPlayerLevel:t.minPlayerLevel??1,kappaRequired:!!t.kappaRequired,factionName:t.factionName||'Any',
   trader:{name:trName[t.trader]??String(t.trader)},
   map:(()=>{const ids=[typeof t.map==='object'?t.map?.id:t.map,...(t.objectives||[]).flatMap(o=>o.maps||[])];const n=[...new Set(ids.map(i=>mapName[i]).filter(Boolean))];return n.length?{name:n.join(', ')}:null})(),
-  experience:t.experience||0,wikiLink:t.wikiLink||'',image:t.taskImageLink||'',
+  experience:t.experience||0,rewards:(()=>{const r=rewardLines(t.finishRewards);if(r.length)rwHit++;return r})(),wikiLink:t.wikiLink||'',image:t.taskImageLink||'',
   traderLevels:(t.traderRequirements||[]).filter(r=>r.requirementType==='level'&&trName[r.trader]).map(r=>({trader:trName[r.trader],level:r.value})),
   taskRequirements:(t.taskRequirements||[]).filter(r=>!r.status||r.status.includes('complete')).map(r=>({task:{id:rid(r)}})).filter(r=>typeof r.task.id==='string'),
   objectives:(t.objectives||[]).map(o=>{
@@ -66,7 +82,7 @@ writeFileSync('data/ammo.json',JSON.stringify({ammo}));
 
 // Diagnostics for checking the conversion in the Action log.
 console.log('tasks',tasks.length,'| kappaRequired',tasks.filter(t=>t.kappaRequired).length,'| objective text resolved',dHit,'of',dTotal);
-console.log('finishRewards sample:',JSON.stringify(raw.find(t=>t.finishRewards&&Object.keys(t.finishRewards).length)?.finishRewards).slice(0,600));
+console.log('rewards: tasks with item/standing rewards',rwHit,'| finishRewards keys:',[...new Set(raw.flatMap(t=>Object.keys(t.finishRewards||{})))].join(','),'| sample:',JSON.stringify(raw.find(t=>t.finishRewards&&Object.keys(t.finishRewards).length)?.finishRewards).slice(0,500));
 const bl=raw.find(t=>(td[t.name]||'')==='A Big Loss');
 console.log('A Big Loss:',bl?JSON.stringify({minPlayerLevel:bl.minPlayerLevel,traderRequirements:bl.traderRequirements,taskRequirements:bl.taskRequirements}):'not found');
 console.log('tasks with traderRequirements:',raw.filter(t=>(t.traderRequirements||[]).length).length,'| sample:',JSON.stringify(raw.find(t=>(t.traderRequirements||[]).length)?.traderRequirements));
