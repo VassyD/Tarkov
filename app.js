@@ -56,7 +56,7 @@ function acct(session){
   }
 }
 function nav(on){
-  const G=[['Stash',[['index','Dashboard'],['quests','Quests'],['kappa','Kappa'],['hideout','Hideout']]],['Intel',[['ammo','Ammo'],['market','Market']]]];
+  const G=[['Stash',[['index','Dashboard'],['quests','Quests'],['kappa','Kappa'],['hideout','Hideout']]],['Intel',[['maps','Maps'],['ammo','Ammo'],['market','Market']]]];
   document.body.insertAdjacentHTML('afterbegin','<aside><b class="brand">RaidLog</b>'+G.map(([g,l])=>`<div class="grp">${g}</div>`+l.map(([h,n])=>`<a href="${h}.html"${h===on?' class="on"':''}>${n}</a>`).join('')).join('')+`<div class="set"><label>Your level<input type="number" id="lvl" min="1" max="79" value="${S.level}"></label><label>Faction<select id="fac"><option>USEC</option><option>BEAR</option></select></label></div><div class="set" id="acct"></div></aside>`);
   $('#fac').value=S.faction;
   $('#lvl').onchange=e=>{save('level',Math.max(1,Math.min(79,+e.target.value||1)));setTimeout(()=>location.reload(),200)};
