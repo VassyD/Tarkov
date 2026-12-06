@@ -34,8 +34,10 @@ async function pull(){
   return false;
 }
 async function initSync(){
-  let cfg;try{const r=await fetch('config.json');if(!r.ok)return null;cfg=await r.json()}catch(e){return null}
-  if(!cfg.supabaseUrl||!cfg.supabaseKey)return null;
+  let cfg;try{const r=await fetch('config.json',{cache:'no-cache'});if(!r.ok){window.syncWhy='config.json returned '+r.status;return null}cfg=await r.json()}catch(e){window.syncWhy='config.json is not valid JSON: '+e.message;return null}
+  cfg.supabaseUrl=(cfg.supabaseUrl||'').trim().replace(/\/+$/,'');cfg.supabaseKey=(cfg.supabaseKey||'').trim();
+  if(!cfg.supabaseUrl||!cfg.supabaseKey){window.syncWhy='config.json has an empty '+(cfg.supabaseUrl?'supabaseKey':'supabaseUrl');return null}
+  if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(cfg.supabaseUrl)){window.syncWhy='supabaseUrl should look like https://abcd.supabase.co (no /rest/v1 or other path)';return null}
   await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)});
   sb=supabase.createClient(cfg.supabaseUrl,cfg.supabaseKey);
   const {data:{session}}=await sb.auth.getSession();
@@ -44,7 +46,7 @@ async function initSync(){
 }
 function acct(session){
   const el=$('#acct');
-  if(session===null){el.innerHTML='<span class="m">Sync is not set up.</span>';return}
+  if(session===null){el.innerHTML='<span class="m">Sync is not set up: '+esc(window.syncWhy||'unknown')+'</span>';return}
   if(!session){
     el.innerHTML='<label>Sync progress<input type="email" id="em" placeholder="you@email.com"></label><button id="sl">Email me a sign-in link</button><span class="m" id="sm"></span>';
     $('#sl').onclick=async()=>{const email=$('#em').value.trim();if(!email)return;
